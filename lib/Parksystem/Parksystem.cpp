@@ -2,6 +2,14 @@
 #include <algorithm>
 #include <cctype>
 
+namespace {
+constexpr unsigned long MILLISEKUNDEN_PRO_SEKUNDE = 1000;
+constexpr unsigned long TARIFINTERVALL_SEKUNDEN = 10;
+constexpr double GRUNDGEBUEHR_CHF = 1.00;
+constexpr double INTERVALLGEBUEHR_CHF = 1.00;
+constexpr double GEBUEHR_NICHT_GEFUNDEN = -1.0;
+}
+
 ParkhausSteuerung::ParkhausSteuerung(ISchranke& einfahrt, ISchranke& ausfahrt, IKasse& kasse, int maxKapa)
     : einfahrtSchranke(einfahrt), ausfahrtSchranke(ausfahrt), kasse(kasse),
       maxKapazitaet(maxKapa), ticketZaehler(1) {}
@@ -111,11 +119,11 @@ void KassenLogik::einfahrtSpeichern(const std::string& kennzeichen) {
 double KassenLogik::berechneGebuehr(const std::string& kennzeichen) const {
     for (const auto& v : vorgaenge) {
         if (v.kennzeichen == kennzeichen) {
-            unsigned long sekunden = (uhr.jetzt() - v.einfahrtMs) / 1000;
-            return 1.00 + (sekunden / 10) * 1.00;
+            unsigned long sekunden = (uhr.jetzt() - v.einfahrtMs) / MILLISEKUNDEN_PRO_SEKUNDE;
+            return GRUNDGEBUEHR_CHF + (sekunden / TARIFINTERVALL_SEKUNDEN) * INTERVALLGEBUEHR_CHF;
         }
     }
-    return -1.0;
+    return GEBUEHR_NICHT_GEFUNDEN;
 }
 
 bool KassenLogik::bezahle(const std::string& kennzeichen) {
