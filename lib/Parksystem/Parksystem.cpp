@@ -18,6 +18,13 @@ bool ParkhausSteuerung::istBereitsImParkhaus(const std::string& kz) const {
     return std::find(aktiveFahrzeuge.begin(), aktiveFahrzeuge.end(), kz) != aktiveFahrzeuge.end();
 }
 
+void ParkhausSteuerung::registriereFahrzeugUndOeffneEinfahrt(const std::string& kennzeichen) {
+    aktiveFahrzeuge.push_back(kennzeichen);
+    kasse.registriereEinfahrt(kennzeichen);
+    einfahrtSchranke.oeffnen();
+    einfahrtSchranke.schliessen();
+}
+
 std::string ParkhausSteuerung::einfahrtErkannt(const std::string& kennzeichen) {
     if (kennzeichen == "UNLESBAR") {
         return ersatzTicketAnfordern();
@@ -32,10 +39,7 @@ std::string ParkhausSteuerung::einfahrtErkannt(const std::string& kennzeichen) {
         return "[FEHLER] Fahrzeug bereits im Parkhaus registriert!";
     }
 
-    aktiveFahrzeuge.push_back(kennzeichen);
-    kasse.registriereEinfahrt(kennzeichen);
-    einfahrtSchranke.oeffnen();
-    einfahrtSchranke.schliessen();
+    registriereFahrzeugUndOeffneEinfahrt(kennzeichen);
     return "[OK] Einfahrt fuer " + kennzeichen;
 }
 
@@ -44,10 +48,7 @@ std::string ParkhausSteuerung::ersatzTicketAnfordern() {
         return "[STATUS: BESETZT] Parkhaus voll!";
     }
     std::string ticket = "TICKET" + std::to_string(ticketZaehler++);
-    aktiveFahrzeuge.push_back(ticket);
-    kasse.registriereEinfahrt(ticket);
-    einfahrtSchranke.oeffnen();
-    einfahrtSchranke.schliessen();
+    registriereFahrzeugUndOeffneEinfahrt(ticket);
     return "[ERSATZTICKET] " + ticket;
 }
 
