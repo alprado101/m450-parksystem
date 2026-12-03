@@ -46,6 +46,7 @@ private:
     std::vector<std::string> aktiveFahrzeuge;
 
     void registriereFahrzeugUndOeffneEinfahrt(const std::string& kennzeichen);
+    bool istParkhausVoll() const;
     bool istGueltigesKennzeichen(const std::string& kz) const;
     bool istBereitsImParkhaus(const std::string& kz) const;
 

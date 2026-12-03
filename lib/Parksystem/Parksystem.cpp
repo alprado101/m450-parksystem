@@ -32,7 +32,7 @@ std::string ParkhausSteuerung::einfahrtErkannt(const std::string& kennzeichen) {
     if (!istGueltigesKennzeichen(kennzeichen)) {
         return "[FEHLER] Ungueltiges oder leeres Kennzeichen!";
     }
-    if (static_cast<int>(aktiveFahrzeuge.size()) >= maxKapazitaet) {
+    if (istParkhausVoll()) {
         return "[STATUS: BESETZT] Parkhaus voll!";
     }
     if (istBereitsImParkhaus(kennzeichen)) {
@@ -44,7 +44,7 @@ std::string ParkhausSteuerung::einfahrtErkannt(const std::string& kennzeichen) {
 }
 
 std::string ParkhausSteuerung::ersatzTicketAnfordern() {
-    if (static_cast<int>(aktiveFahrzeuge.size()) >= maxKapazitaet) {
+    if (istParkhausVoll()) {
         return "[STATUS: BESETZT] Parkhaus voll!";
     }
     std::string ticket = "TICKET" + std::to_string(ticketZaehler++);
@@ -88,8 +88,12 @@ void ParkhausSteuerung::notfallSchliessen() {
     ausfahrtSchranke.schliessen();
 }
 
+bool ParkhausSteuerung::istParkhausVoll() const {
+    return getAnzahlFahrzeuge() >= maxKapazitaet;
+}
+
 std::string ParkhausSteuerung::getBelegungsStatus() const {
-    return (static_cast<int>(aktiveFahrzeuge.size()) >= maxKapazitaet) ? "BESETZT" : "FREI";
+    return (istParkhausVoll()) ? "BESETZT" : "FREI";
 }
 
 int ParkhausSteuerung::getAnzahlFahrzeuge() const {
