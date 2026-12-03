@@ -2,6 +2,14 @@
 #include <algorithm>
 #include <cctype>
 
+namespace {
+constexpr unsigned long MILLISEKUNDEN_PRO_SEKUNDE = 1000;
+constexpr unsigned long TARIFINTERVALL_SEKUNDEN = 10;
+constexpr double GRUNDGEBUEHR_CHF = 1.00;
+constexpr double INTERVALLGEBUEHR_CHF = 1.00;
+constexpr double GEBUEHR_NICHT_GEFUNDEN = -1.0;
+}
+
 ParkhausSteuerung::ParkhausSteuerung(ISchranke& einfahrt, ISchranke& ausfahrt, IKasse& kasse, int maxKapa)
     : einfahrtSchranke(einfahrt), ausfahrtSchranke(ausfahrt), kasse(kasse),
       maxKapazitaet(maxKapa), ticketZaehler(1) {}
@@ -18,6 +26,13 @@ bool ParkhausSteuerung::istBereitsImParkhaus(const std::string& kz) const {
     return std::find(aktiveFahrzeuge.begin(), aktiveFahrzeuge.end(), kz) != aktiveFahrzeuge.end();
 }
 
+void ParkhausSteuerung::registriereFahrzeugUndOeffneEinfahrt(const std::string& kennzeichen) {
+    aktiveFahrzeuge.push_back(kennzeichen);
+    kasse.registriereEinfahrt(kennzeichen);
+    einfahrtSchranke.oeffnen();
+    einfahrtSchranke.schliessen();
+}
+
 std::string ParkhausSteuerung::einfahrtErkannt(const std::string& kennzeichen) {
     if (kennzeichen == "UNLESBAR") {
         return ersatzTicketAnfordern();
@@ -25,29 +40,23 @@ std::string ParkhausSteuerung::einfahrtErkannt(const std::string& kennzeichen) {
     if (!istGueltigesKennzeichen(kennzeichen)) {
         return "[FEHLER] Ungueltiges oder leeres Kennzeichen!";
     }
-    if (static_cast<int>(aktiveFahrzeuge.size()) >= maxKapazitaet) {
+    if (istParkhausVoll()) {
         return "[STATUS: BESETZT] Parkhaus voll!";
     }
     if (istBereitsImParkhaus(kennzeichen)) {
         return "[FEHLER] Fahrzeug bereits im Parkhaus registriert!";
     }
 
-    aktiveFahrzeuge.push_back(kennzeichen);
-    kasse.registriereEinfahrt(kennzeichen);
-    einfahrtSchranke.oeffnen();
-    einfahrtSchranke.schliessen();
+    registriereFahrzeugUndOeffneEinfahrt(kennzeichen);
     return "[OK] Einfahrt fuer " + kennzeichen;
 }
 
 std::string ParkhausSteuerung::ersatzTicketAnfordern() {
-    if (static_cast<int>(aktiveFahrzeuge.size()) >= maxKapazitaet) {
+    if (istParkhausVoll()) {
         return "[STATUS: BESETZT] Parkhaus voll!";
     }
     std::string ticket = "TICKET" + std::to_string(ticketZaehler++);
-    aktiveFahrzeuge.push_back(ticket);
-    kasse.registriereEinfahrt(ticket);
-    einfahrtSchranke.oeffnen();
-    einfahrtSchranke.schliessen();
+    registriereFahrzeugUndOeffneEinfahrt(ticket);
     return "[ERSATZTICKET] " + ticket;
 }
 
@@ -87,8 +96,12 @@ void ParkhausSteuerung::notfallSchliessen() {
     ausfahrtSchranke.schliessen();
 }
 
+bool ParkhausSteuerung::istParkhausVoll() const {
+    return getAnzahlFahrzeuge() >= maxKapazitaet;
+}
+
 std::string ParkhausSteuerung::getBelegungsStatus() const {
-    return (static_cast<int>(aktiveFahrzeuge.size()) >= maxKapazitaet) ? "BESETZT" : "FREI";
+    return (istParkhausVoll()) ? "BESETZT" : "FREI";
 }
 
 int ParkhausSteuerung::getAnzahlFahrzeuge() const {
@@ -106,11 +119,11 @@ void KassenLogik::einfahrtSpeichern(const std::string& kennzeichen) {
 double KassenLogik::berechneGebuehr(const std::string& kennzeichen) const {
     for (const auto& v : vorgaenge) {
         if (v.kennzeichen == kennzeichen) {
-            unsigned long sekunden = (uhr.jetzt() - v.einfahrtMs) / 1000;
-            return 1.00 + (sekunden / 10) * 1.00;
+            unsigned long sekunden = (uhr.jetzt() - v.einfahrtMs) / MILLISEKUNDEN_PRO_SEKUNDE;
+            return GRUNDGEBUEHR_CHF + (sekunden / TARIFINTERVALL_SEKUNDEN) * INTERVALLGEBUEHR_CHF;
         }
     }
-    return -1.0;
+    return GEBUEHR_NICHT_GEFUNDEN;
 }
 
 bool KassenLogik::bezahle(const std::string& kennzeichen) {
